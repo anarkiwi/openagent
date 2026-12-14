@@ -295,8 +295,8 @@ STATUS=0
 docker start -ai "${NAME}" || STATUS=$?
 
 flock 8
-if ! docker ps -a --filter "network=${NETWORK}" --filter status=created \
-    --filter status=running --format '{{.Names}}' | grep -qvx "${OLLAMA_NAME}"; then
+if ! grep -qvx "${OLLAMA_NAME}" < <(docker ps -a --filter "network=${NETWORK}" \
+    --filter status=created --filter status=running --format '{{.Names}}'); then
     docker stop "${OLLAMA_NAME}" >/dev/null 2>&1 || true
 fi
 exit "${STATUS}"
