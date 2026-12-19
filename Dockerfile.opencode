@@ -17,6 +17,10 @@ WORKDIR /config
 RUN npm install --no-audit --no-fund \
     "@opencode-ai/plugin@$(node -p "require('/opencode/package.json').dependencies['opencode-ai']")"
 
+# The guards, pr-wait, the opencode guards plugin and its policy, and the
+# directives, from anarkiwi/agent-guards.
+FROM ghcr.io/anarkiwi/agent-guards:0.3.0 AS guards
+
 FROM ubuntu:26.04
 
 ARG CONTAINER_USER=claude
@@ -76,14 +80,20 @@ COPY --from=opencode /opencode/node_modules/opencode-ai/bin/opencode.exe /usr/lo
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY --chmod=0755 opencode-config.sh /usr/local/bin/opencode-config
 
-# The PreToolUse guards (see docs/hooks.md), run by the guards plugin on the
-# system python3 so the session venv never shadows pygments.
-COPY --chmod=0755 hooks/commits.py hooks/format_check.py hooks/durable_comments.py \
-    hooks/worktree_guard.py hooks/min_comments.py /usr/local/lib/openagent/guards/
+# The guards run on the system python3 by shebang, so the session venv never
+# shadows pygments.
+COPY --from=guards /usr/local/lib/agent-guards/ /usr/local/lib/agent-guards/
+COPY --from=guards /usr/local/bin/pr-wait /usr/local/bin/pr-wait
 
 USER ${CONTAINER_USER}
-COPY --chown=${UID}:${GID} AGENTS.md "${HOME_DIR}/.config/opencode/AGENTS.md"
+COPY --from=guards --chown=${UID}:${GID} \
+    /usr/local/share/agent-guards/opencode/AGENTS.md "${HOME_DIR}/.config/opencode/AGENTS.md"
 COPY --from=opencode --chown=${UID}:${GID} /config/ "${HOME_DIR}/.config/opencode/"
-COPY --chown=${UID}:${GID} hooks/guards.js "${HOME_DIR}/.config/opencode/plugins/guards.js"
+# opencode loads only *.js and *.ts from plugins/; the plugin reads policy.json
+# from beside itself.
+COPY --from=guards --chown=${UID}:${GID} \
+    /usr/local/share/agent-guards/opencode/guards.js \
+    /usr/local/share/agent-guards/opencode/policy.json \
+    "${HOME_DIR}/.config/opencode/plugins/"
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

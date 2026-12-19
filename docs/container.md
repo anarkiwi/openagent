@@ -111,10 +111,22 @@ model has that level; the server silently ignores a level a model lacks.
 Models with the `vision` capability are marked as taking image attachments. The
 session refuses to start if `OPENAGENT_MODEL` is not among them.
 
-`AGENTS.md` is installed as opencode's global instructions, and
-`hooks/guards.js` as a global opencode plugin that runs the PreToolUse guards
-under `/usr/local/lib/openagent/guards` before each `bash`, `write` and `edit`
-call (see [hooks.md](hooks.md)).
+The guards, `pr-wait` and opencode's global instructions and guards plugin
+come from the `ghcr.io/anarkiwi/agent-guards` image named in
+`Dockerfile.opencode` (see agent-guards' `docs/clients.md`):
+
+| Path | Content |
+| --- | --- |
+| `/usr/local/lib/agent-guards/` | the guards, run on `/usr/bin/python3` so the session venv never shadows `pygments` |
+| `/usr/local/bin/pr-wait` | waits for a PR's checks and optionally merges it |
+| `~/.config/opencode/AGENTS.md` | the directives, rendered for opencode |
+| `~/.config/opencode/plugins/guards.js` | the plugin: runs the `SessionStart` guards at startup and the `PreToolUse` guards before each `bash`, `write` and `edit` call; a denial aborts the call with its reason |
+| `~/.config/opencode/plugins/policy.json` | which guard runs on which tool, read by the plugin; opencode loads only `*.js` and `*.ts` from `plugins/` |
+
+opencode installs `@opencode-ai/plugin` into its global config directory on
+startup when a plugin is present and `node_modules` is not, so the image ships
+the version matching `opencode-ai` there and a session never waits on the npm
+registry.
 
 The TUI and `opencode run` start with `--auto`, so permission requests (such as
 reaching outside the working directory, or reading a `.env` file) are approved
