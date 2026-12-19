@@ -76,14 +76,6 @@ if [[ -n "${OPENAGENT_DRY_RUN:-}" ]]; then
     exit 0
 fi
 
-# Docker has no notion of .gitignore; derive the .dockerignore from git so the
-# two cannot drift.
-{
-    printf '.git\n'
-    git -C "${SCRIPT_DIR}" ls-files --others --ignored --exclude-standard \
-        --directory 2>/dev/null || true
-} >"${SCRIPT_DIR}/.dockerignore"
-
 # The checkout belongs to one identity, so git refuses the others' build-time
 # commit lookup; the images do not use it.
 export BUILDX_GIT_INFO=0

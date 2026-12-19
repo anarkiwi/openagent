@@ -18,18 +18,13 @@ speculative-decoding draft are dropped unless `OPENAGENT_VISION` or
 `OPENAGENT_DRAFT` is set. Host extras such as
 `--gpus` are opt-in via `hosts/<hostname>.sh`.
 
-## Guards
+## Guards and directives
 
-`hooks/` holds the PreToolUse guards ported from the `claude` image and the
-opencode plugin (`guards.js`) that runs them before each tool call; a denial
-aborts the call with its reason. Run their tests with
-`cd hooks && pytest -n auto && node --test`.
+The guards, `pr-wait`, the opencode plugin that runs the guards before each
+tool call, and the global `AGENTS.md` come from the pinned
+[agent-guards](https://github.com/anarkiwi/agent-guards) image, shared with
+the claude and chatgpt containers. Edit directives in its
+`directives/AGENTS.md.j2` and guards in its `guards/`; dependabot bumps the
+pin here.
 
-| Guard | Blocks |
-| --- | --- |
-| `format_check.py` | `git commit` whose content fails `black` (Python) or `clang-format` (C/C++) |
-| `durable_comments.py` | `git commit` whose comments carry a measurement, a date or a change story |
-| `worktree_guard.py` | `git worktree add`/`move` outside the session's repo |
-| `min_comments.py` | Python `write`/`edit` with verbose docstrings or stacked comments |
-
-See [docs/container.md](docs/container.md) and [docs/hooks.md](docs/hooks.md).
+See [docs/container.md](docs/container.md).
