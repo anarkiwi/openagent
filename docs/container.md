@@ -111,7 +111,7 @@ model has that level; the server silently ignores a level a model lacks.
 Models with the `vision` capability are marked as taking image attachments. The
 session refuses to start if `OPENAGENT_MODEL` is not among them.
 
-The guards, `pr-wait` and opencode's global instructions and guards plugin
+The guards, `agent-wait`, `pr-wait` and opencode's global instructions and guards plugin
 come from the `ghcr.io/anarkiwi/agent-guards` image named in
 `Dockerfile.opencode` (see agent-guards' `docs/clients.md`):
 
@@ -119,6 +119,7 @@ come from the `ghcr.io/anarkiwi/agent-guards` image named in
 | --- | --- |
 | `/usr/local/lib/agent-guards/` | the guards, run on `/usr/bin/python3` so the session venv never shadows `pygments` |
 | `/usr/local/bin/pr-wait` | waits for a PR's checks and optionally merges it |
+| `/usr/local/bin/agent-wait` | the registered waiters: PRs, CI runs, published packages, processes, logged commands |
 | `~/.config/opencode/AGENTS.md` | the directives, rendered for opencode |
 | `~/.config/opencode/plugins/guards.js` | the plugin: runs the `SessionStart` guards at startup and the `PreToolUse` guards before each `bash`, `write` and `edit` call; a denial aborts the call with its reason |
 | `~/.config/opencode/plugins/policy.json` | which guard runs on which tool, read by the plugin; opencode loads only `*.js` and `*.ts` from `plugins/` |
