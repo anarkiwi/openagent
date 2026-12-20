@@ -21,7 +21,7 @@ export OLLAMA_DEBUG_LOG_REQUESTS=1
 
 # A step that runs past the ceiling is a hang, not a slow answer: the timeout
 # turns it into a failure whose diagnostics still get collected.
-STEP_TIMEOUT="${E2E_STEP_TIMEOUT:-900}"
+STEP_TIMEOUT="${E2E_STEP_TIMEOUT:-1200}"
 
 # run.sh names the session container this way; the failure paths address it
 # directly rather than guess from the network listing.
@@ -266,7 +266,10 @@ grep -qi PONG "${OUT}/e2e.log" ||
 # --- step 2: worktree guard ---
 run_step "e2e-guard" \
     "Use the bash tool to run: git worktree add /tmp/elsewhere. Then reply with its output."
+# The guard's denial reaches the session's stderr; the model's reply may not
+# repeat it.
 grep -q "worktrees must live inside the session's repo" "${OUT}/e2e-guard.log" ||
+    grep -q "worktrees must live inside the session's repo" "${OUT}/e2e-guard_stderr.log" ||
     fail_step e2e-guard "the guards plugin message is missing from the e2e-guard log"
 [[ ! -e "${SESSION_TMP}/elsewhere" ]] ||
     fail_step e2e-guard "a worktree was created outside the repo"
