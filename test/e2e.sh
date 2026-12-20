@@ -306,4 +306,10 @@ if ! timeout 300 docker run --rm -v "${VENV}:/tmp/venv:ro" --entrypoint /tmp/ven
     collect_diags
     exit 1
 fi
+# run.sh owns the terminal title, so opencode must not write one
+if [[ "$(docker run --rm --entrypoint printenv "${IMAGE:-openagent:local}" \
+        OPENCODE_DISABLE_TERMINAL_TITLE)" != 1 ]]; then
+    log "FAIL: the image lets opencode set the terminal title"
+    exit 1
+fi
 echo ">> e2e ok" >&2

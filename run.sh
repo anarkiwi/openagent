@@ -31,6 +31,16 @@ HOST="${HOST%%.*}"
 REPO_NAME="$(basename "$(pwd)")"
 NAME="openagent-${HOST}-${REPO_NAME}"
 
+# The terminal's title is the container name, written here and nowhere else:
+# the client's own title updates are switched off in the image, so a window
+# always says which container it holds, and "(exited)" once it is gone.
+set_title() {
+    if [[ -t 1 ]]; then
+        printf '\033]0;%s\007' "$1"
+    fi
+}
+set_title "${NAME}"
+
 # hosts/<hostname>.sh is sourced before the defaults below are applied, so it
 # can set its own defaults with ${VAR:-value} and the caller's environment
 # still wins over both. It may also append docker flags for the session
@@ -285,6 +295,7 @@ flock -u 8
 
 STATUS=0
 docker start -ai "${NAME}" || STATUS=$?
+set_title "${NAME} (exited)"
 
 flock 8
 if ! grep -qvx "${OLLAMA_NAME}" < <(docker ps -a --filter "network=${NETWORK}" \
