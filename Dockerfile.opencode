@@ -31,6 +31,8 @@ ARG DOCKER_GID=998
 ARG HOME_DIR=/home/claude
 
 ENV DEBIAN_FRONTEND=noninteractive
+# run.sh owns the terminal title (the container name); opencode leaves it alone.
+ENV OPENCODE_DISABLE_TERMINAL_TITLE=1
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # http transport so a caching proxy can serve hits; signed-by keyrings still
