@@ -296,7 +296,8 @@ if [[ "${SERVING}" != false ]]; then
 fi
 
 # One request body per inference the server handled; none means the session
-# never reached it.
+# never reached it. The stopped server's /tmp holds them until captured here.
+server_capture
 shopt -s nullglob
 BODY=("${OUT}"/server-tmp/ollama-request-logs-*/*v1_chat_completions_body.json)
 shopt -u nullglob
