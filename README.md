@@ -20,7 +20,7 @@ speculative-decoding draft are dropped unless `OPENAGENT_VISION` or
 
 ## Guards and directives
 
-The guards, `pr-wait`, the opencode plugin that runs the guards before each
+The guards, `agent-wait`, `pr-wait`, the opencode plugin that runs the guards before each
 tool call, and the global `AGENTS.md` come from the pinned
 [agent-guards](https://github.com/anarkiwi/agent-guards) image, shared with
 the claude and chatgpt containers. Edit directives in its
