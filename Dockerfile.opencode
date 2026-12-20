@@ -19,7 +19,7 @@ RUN npm install --no-audit --no-fund \
 
 # The guards, pr-wait, the opencode guards plugin and its policy, and the
 # directives, from anarkiwi/agent-guards.
-FROM ghcr.io/anarkiwi/agent-guards:0.3.0 AS guards
+FROM ghcr.io/anarkiwi/agent-guards:0.5.0 AS guards
 
 FROM ubuntu:26.04
 
@@ -84,6 +84,9 @@ COPY --chmod=0755 opencode-config.sh /usr/local/bin/opencode-config
 # shadows pygments.
 COPY --from=guards /usr/local/lib/agent-guards/ /usr/local/lib/agent-guards/
 COPY --from=guards /usr/local/bin/pr-wait /usr/local/bin/pr-wait
+# Every git commit in the container, however it is started, runs the
+# agent-guards pre-commit hook on what it actually records.
+RUN git config --system core.hooksPath /usr/local/lib/agent-guards/git-hooks
 
 USER ${CONTAINER_USER}
 COPY --from=guards --chown=${UID}:${GID} \
