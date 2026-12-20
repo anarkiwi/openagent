@@ -21,7 +21,7 @@ export OLLAMA_DEBUG_LOG_REQUESTS=1
 
 # A step that runs past the ceiling is a hang, not a slow answer: the timeout
 # turns it into a failure whose diagnostics still get collected.
-STEP_TIMEOUT="${E2E_STEP_TIMEOUT:-600}"
+STEP_TIMEOUT="${E2E_STEP_TIMEOUT:-900}"
 
 # run.sh names the session container this way; the failure paths address it
 # directly rather than guess from the network listing.
@@ -144,6 +144,7 @@ cleanup() {
     collect_diags
     timeout 60 docker rm -f "${OLLAMA_NAME}" >/dev/null 2>&1 || true
     timeout 60 docker rm -f "${SESSION_NAME}" >/dev/null 2>&1 || true
+    timeout 60 docker rm -f "${HOLD_NAME:-openagent-e2e-hold}" >/dev/null 2>&1 || true
     timeout 60 docker network rm "${NETWORK}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -241,6 +242,18 @@ run_step() {
     fi
 }
 
+# Every session sends the same long system prompt, and a CPU runner needs
+# minutes to evaluate it cold. A placeholder container on the session network
+# keeps the server, and the prompt cache it holds, up between the first two
+# steps; it goes before the last step, whose exit must still stop the server.
+HOLD_NAME=openagent-e2e-hold
+docker network inspect "${NETWORK}" >/dev/null 2>&1 ||
+    docker network create "${NETWORK}" >/dev/null
+OLLAMA_IMAGE="$(awk '$1 == "FROM" {print $2; exit}' "${ROOT}/Dockerfile.ollama")"
+docker image inspect "${OLLAMA_IMAGE}" >/dev/null 2>&1 || docker pull -q "${OLLAMA_IMAGE}" >/dev/null
+docker run -d --rm --name "${HOLD_NAME}" --network "${NETWORK}" --entrypoint sleep \
+    "${OLLAMA_IMAGE}" infinity >/dev/null
+
 # --- step 1: basic session ---
 run_step "e2e" \
     "Use the bash tool to run: echo PONG. Then reply with its output."
@@ -257,6 +270,8 @@ grep -q "worktrees must live inside the session's repo" "${OUT}/e2e-guard.log" |
     fail_step e2e-guard "the guards plugin message is missing from the e2e-guard log"
 [[ ! -e "${SESSION_TMP}/elsewhere" ]] ||
     fail_step e2e-guard "a worktree was created outside the repo"
+
+timeout 60 docker rm -f "${HOLD_NAME}" >/dev/null 2>&1 || true
 
 # --- step 3: auto-approve permissions ---
 run_step "e2e-auto" \

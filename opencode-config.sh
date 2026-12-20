@@ -18,6 +18,11 @@
 # OPENAGENT_THINK as its default effort where it is one of them, sent as
 # reasoning_effort; the server silently ignores a level the model lacks.
 #
+# The provider's request, header and chunk timeouts are off: a local server sends
+# nothing until it has evaluated the whole prompt, which on a CPU host can take
+# longer than opencode's default, and a cancelled request only starts that work
+# again. The session's own timeouts still bound a wedged server.
+#
 # A model with the vision capability takes image attachments, which the /v1
 # endpoint accepts as image_url parts.
 set -euo pipefail
@@ -68,7 +73,8 @@ curl -fsS "${BASE}/api/tags" | jq -r '.models[].name' |
             provider: {ollama: {
                 npm: "@ai-sdk/openai-compatible",
                 name: "Ollama",
-                options: {baseURL: ($base + "/v1")},
+                options: {baseURL: ($base + "/v1"), timeout: false,
+                    headerTimeout: false, chunkTimeout: false},
                 models: $models}}
           }
         + if $models[$default] then {model: ("ollama/" + $default)} else {} end'
