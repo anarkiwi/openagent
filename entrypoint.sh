@@ -20,8 +20,8 @@ if ! "${VENV}/bin/python" -c 'import pip' 2>/dev/null; then
 fi
 # shellcheck disable=SC1091
 source "${VENV}/bin/activate"
-if ! python -c 'import numpy, scipy, sklearn, setuptools, wheel' 2>/dev/null; then
-    pip install --progress-bar on setuptools wheel numpy scipy scikit-learn
+if ! python -c 'import numpy, scipy, sklearn, setuptools, wheel, pylint, pysayme' 2>/dev/null; then
+    pip install --progress-bar on setuptools wheel numpy scipy scikit-learn pylint pysayme
 fi
 
 CONFIG="${HOME}/.config/opencode/opencode.json"
