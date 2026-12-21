@@ -279,9 +279,10 @@ timeout 60 docker rm -f "${HOLD_NAME}" >/dev/null 2>&1 || true
 # --- step 3: auto-approve permissions ---
 run_step "e2e-auto" \
     "Use the bash tool to run: cat /etc/os-release. Then reply with its output."
-grep -q "VERSION_CODENAME" "${OUT}/e2e-auto.log" ||
-    fail_step e2e-auto "the reply lacks the os-release content"
-if grep -q "auto-rejecting" "${OUT}/e2e-auto.log"; then
+auto_logs=("${OUT}/e2e-auto.log" "${OUT}/e2e-auto_stderr.log")
+grep -q '^VERSION_CODENAME=' "${auto_logs[@]}" ||
+    fail_step e2e-auto "the session lacks the os-release content"
+if grep -q "auto-rejecting" "${auto_logs[@]}"; then
     fail_step e2e-auto "a permission was rejected instead of auto-approved"
 fi
 
