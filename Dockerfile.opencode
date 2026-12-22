@@ -22,7 +22,7 @@ RUN npm install --no-audit --no-fund \
 FROM rust:1.100-slim-bookworm AS rust-tools
 RUN rustup component add rustfmt clippy
 
-FROM ghcr.io/anarkiwi/agent-guards:0.17.0 AS guards
+FROM ghcr.io/anarkiwi/agent-guards:0.17.1 AS guards
 
 FROM ubuntu:26.04
 
