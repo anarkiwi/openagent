@@ -22,7 +22,7 @@ RUN npm install --no-audit --no-fund \
 FROM rust:1.100-slim-bookworm AS rust-tools
 RUN rustup component add rustfmt clippy
 
-FROM ghcr.io/anarkiwi/agent-guards:0.18.0 AS guards
+FROM ghcr.io/anarkiwi/agent-guards:0.19.0 AS guards
 
 FROM ubuntu:26.04
 
@@ -85,6 +85,17 @@ COPY --from=opencode /opencode/node_modules/opencode-ai/bin/opencode.exe /usr/lo
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/entrypoint.sh
 COPY --chmod=0755 opencode-config.sh /usr/local/bin/opencode-config
 
+ARG TARGETARCH
+RUN case "$TARGETARCH" in \
+        amd64) arch=x86_64; sha=244abf6b011257ae959be907d618a8243863991020190c9107e151b545e32cdd ;; \
+        arm64) arch=arm64; sha=e7544abd0d74a06fd63a158a45c0f935c54a3f8759bf4c615034b1eb66d3a950 ;; \
+        *) exit 1 ;; \
+    esac \
+    && curl -fsSL --retry 3 "https://github.com/nektos/act/releases/download/v0.2.99/act_Linux_${arch}.tar.gz" -o /tmp/act.tar.gz \
+    && echo "$sha  /tmp/act.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/act.tar.gz -C /usr/local/bin act \
+    && rm /tmp/act.tar.gz
+
 COPY --from=rust-tools /usr/local/rustup/toolchains/*/ /opt/rust/
 ENV PATH="/opt/rust/bin:${PATH}"
 RUN cargo fmt --version && cargo clippy --version
@@ -92,7 +103,8 @@ RUN cargo fmt --version && cargo clippy --version
 # The guards run on the system python3 by shebang, so the session venv never
 # shadows pygments.
 COPY --from=guards /usr/local/lib/agent-guards/ /usr/local/lib/agent-guards/
-COPY --from=guards /usr/local/bin/pr-wait /usr/local/bin/agent-wait /usr/local/bin/
+COPY --from=guards /usr/local/bin/pr-wait /usr/local/bin/agent-wait /usr/local/bin/agent-ci /usr/local/bin/
+RUN agent-ci -h && act --version
 # Every git commit or ref update in the container, however it is started,
 # runs the agent-guards hooks on what it records, and git on PATH is the
 # agent-guards wrapper that keeps those hooks in place.
