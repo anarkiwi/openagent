@@ -33,6 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: test/hosts.sh
+      - run: test/builder.sh
 
   comments:
     runs-on: ubuntu-latest
