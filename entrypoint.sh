@@ -7,6 +7,12 @@ set -euo pipefail
 # profile.d umask never runs.
 umask 002
 
+# The builder run.sh passed in, written where buildx reads it.
+BUILDER=/usr/local/lib/agent-guards/fleet/builder.py
+if [[ -x "${BUILDER}" ]]; then
+    "${BUILDER}" seed
+fi
+
 # A venv with the numeric stack, kept in the host-backed /tmp that run.sh
 # empties of everything else, and activated so opencode's shell commands use
 # it. It is recreated whenever its interpreter cannot import pip from it (first

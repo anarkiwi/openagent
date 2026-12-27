@@ -107,6 +107,16 @@ docker build \
     --build-arg "HOME_DIR=${HOME}" \
     -t "${IMAGE}" -f "${SCRIPT_DIR}/Dockerfile.opencode" "${SCRIPT_DIR}"
 
+# BUILDER: the identity's remote buildx builder (AGENT_BUILDER, default
+# finf-agent) as docker run options, from agent-guards' fleet/builder.py in the
+# image just built; none where the identity has no such builder. -I keeps the
+# host's python from importing out of the project directory.
+BUILDER_ARGS=()
+mapfile -d '' BUILDER_ARGS < <(
+    docker run --rm --network none --entrypoint cat "${IMAGE}" \
+        /usr/local/lib/agent-guards/fleet/builder.py 2>/dev/null |
+        python3 -I - args ${AGENT_BUILDER+"${AGENT_BUILDER}"})
+
 docker network inspect "${NETWORK}" >/dev/null 2>&1 ||
     docker network create "${NETWORK}" >/dev/null
 
@@ -280,6 +290,7 @@ docker create --rm "${TTY[@]}" \
     --pids-limit "${PIDS_LIMIT}" \
     --memory "${MEMORY_LIMIT}" \
     "${HOST_DOCKER_ARGS[@]}" \
+    "${BUILDER_ARGS[@]}" \
     -e "OLLAMA_HOST=http://${OLLAMA_NAME}:11434" \
     -e "OLLAMA_CONTEXT_LENGTH=${OLLAMA_CONTEXT_LENGTH}" \
     -e "OPENAGENT_MODEL=${OPENAGENT_MODEL}" \
