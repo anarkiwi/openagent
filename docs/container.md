@@ -127,7 +127,10 @@ come from the `ghcr.io/anarkiwi/agent-guards` image named in
 opencode installs `@opencode-ai/plugin` into its global config directory on
 startup when a plugin is present and `node_modules` is not, so the image ships
 the version matching `opencode-ai` there and a session never waits on the npm
-registry.
+registry. The npm overrides keep the plugin and SDK's transitive dependencies
+on patched releases. Review them when updating the client and remove each
+override once the upstream pin includes the fix. The distribution build
+checks that the plugin schema and SDK client work with the installed packages.
 
 The TUI and `opencode run` start with `--auto`, so permission requests (such as
 reaching outside the working directory, or reading a `.env` file) are approved
