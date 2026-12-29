@@ -11,6 +11,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# shellcheck source=launcher.sh
+source "${SCRIPT_DIR}/launcher.sh"
+
 # The shared identities exist with the same UID/GID on every host, so keys and
 # file ownership follow the account rather than the machine.
 CONTAINER_USER="$(id -un)"
@@ -89,7 +92,15 @@ fi
 # The checkout belongs to one identity, so git refuses the others' build-time
 # commit lookup; the images do not use it.
 export BUILDX_GIT_INFO=0
-IMAGE="${IMAGE:-openagent:local}"
+IMAGE="${IMAGE:-openagent:local-${CONTAINER_UID}}"
+IMAGE_FILES=(.dockerignore package.json package-lock.json entrypoint.sh overlay.sh launcher.sh opencode-config.sh)
+for ref in "${AGENT_BASE:-}" "${OPENCODE_DIST:-}"; do
+    if [[ -n ${ref} && ! ${ref} =~ ^[^[:space:]]+@sha256:[0-9a-f]{64}$ ]]; then
+        echo "!! AGENT_BASE and OPENCODE_DIST require digest-pinned image references" >&2
+        exit 1
+    fi
+done
+agent_phase configuration
 # The server runs the stock Ollama image pinned in Dockerfile.ollama, which
 # exists only for dependabot to track: building it would refetch the base image
 # whenever the build cache lacks it, though the image store holds it.
@@ -98,14 +109,17 @@ if ! docker image inspect "${OLLAMA_IMAGE}" >/dev/null 2>&1; then
     echo ">> pulling ${OLLAMA_IMAGE}" >&2
     docker pull "${OLLAMA_IMAGE}" >&2
 fi
-docker build \
+agent_phase "server image"
+agent_image "${IMAGE}" Dockerfile.opencode opencode \
+    --build-arg "AGENT_BASE=${AGENT_BASE:-agent-base}" \
+    --build-arg "OPENCODE_DIST=${OPENCODE_DIST:-opencode}" \
     --build-arg "CONTAINER_USER=${CONTAINER_USER}" \
     --build-arg "CONTAINER_GROUP=${CONTAINER_GROUP}" \
     --build-arg "UID=${CONTAINER_UID}" \
     --build-arg "GID=${CONTAINER_GID}" \
     --build-arg "DOCKER_GID=${DOCKER_GID}" \
-    --build-arg "HOME_DIR=${HOME}" \
-    -t "${IMAGE}" -f "${SCRIPT_DIR}/Dockerfile.opencode" "${SCRIPT_DIR}"
+    --build-arg "HOME_DIR=${HOME}"
+agent_phase "session image"
 
 # BUILDER: the identity's remote buildx builder (AGENT_BUILDER, default
 # finf-build) as docker run options, from agent-guards' fleet/builder.py in the
@@ -117,6 +131,7 @@ mapfile -d '' BUILDER_ARGS < <(
         /usr/local/lib/agent-guards/fleet/builder.py 2>/dev/null |
         python3 -I - args ${AGENT_BUILDER+"${AGENT_BUILDER}"})
 
+agent_phase "builder settings"
 docker network inspect "${NETWORK}" >/dev/null 2>&1 ||
     docker network create "${NETWORK}" >/dev/null
 
@@ -181,11 +196,19 @@ elif [[ "${RUNNING}" != "true ${SPEC}" ]]; then
         "${OLLAMA_RUN_ARGS[@]}" "${OLLAMA_IMAGE}" "${OLLAMA_CMD[@]}" >/dev/null
 fi
 
+ready=0
 for _ in $(seq 60); do
-    docker exec "${OLLAMA_NAME}" ollama list >/dev/null 2>&1 && break
+    if docker exec "${OLLAMA_NAME}" ollama list >/dev/null 2>&1; then
+        ready=1
+        break
+    fi
     sleep 1
 done
-docker exec "${OLLAMA_NAME}" ollama list >/dev/null
+if [[ ${ready} != 1 ]]; then
+    echo "!! Ollama failed to start" >&2
+    exit 1
+fi
+agent_phase "Ollama ready"
 
 # A missing model is made under a lock in the shared directory, so hosts
 # starting together download or derive it once between them; the check repeats
@@ -206,8 +229,11 @@ ensure_model() {
 }
 TTY=()
 [[ -t 1 ]] && TTY=(-t)
-ensure_model "${OPENAGENT_MODEL}" \
-    docker exec "${TTY[@]}" "${OLLAMA_NAME}" ollama pull "${OPENAGENT_MODEL}"
+if ! SHOW="$(docker exec "${OLLAMA_NAME}" ollama show "${OPENAGENT_MODEL}" 2>/dev/null)"; then
+    ensure_model "${OPENAGENT_MODEL}" \
+        docker exec "${TTY[@]}" "${OLLAMA_NAME}" ollama pull "${OPENAGENT_MODEL}"
+    SHOW="$(docker exec "${OLLAMA_NAME}" ollama show "${OPENAGENT_MODEL}")"
+fi
 
 # A model is served as a copy sharing its blobs, without what the session does
 # not need: unless OPENAGENT_VISION is set, its vision projector ("-text"), and
@@ -225,7 +251,6 @@ derive() {
             END {if (draft) print "PARAMETER draft_num_predict 0"}' |
         docker exec -i "${OLLAMA_NAME}" ollama create "$2" -f /dev/stdin
 }
-SHOW="$(docker exec "${OLLAMA_NAME}" ollama show "${OPENAGENT_MODEL}")"
 DROP_PROJ=0
 DROP_DRAFT=0
 SUFFIX=""
@@ -242,6 +267,8 @@ if [[ -n "${SUFFIX}" ]]; then
         "${OPENAGENT_MODEL}${SUFFIX}" "${DROP_PROJ}" "${DROP_DRAFT}"
     OPENAGENT_MODEL="${OPENAGENT_MODEL}${SUFFIX}"
 fi
+
+agent_phase "model selection"
 
 # Host-backed /tmp, one directory per session name, emptied here so a session
 # never inherits the previous one's scratch. The venv the entrypoint keeps in
@@ -296,6 +323,7 @@ docker create --rm "${TTY[@]}" \
     -e "OPENAGENT_MODEL=${OPENAGENT_MODEL}" \
     -e "OPENAGENT_OUTPUT_LIMIT=${OPENAGENT_OUTPUT_LIMIT}" \
     -e "OPENAGENT_THINK=${OPENAGENT_THINK}" \
+    -e AGENT_TIMING \
     -e GH_TOKEN \
     -v "${TMP_DIR}:/tmp" \
     -v /var/run/docker.sock:/var/run/docker.sock \
@@ -303,6 +331,7 @@ docker create --rm "${TTY[@]}" \
     -w "$(pwd)" \
     "${IMAGE}" "$@" >/dev/null
 flock -u 8
+agent_phase "session creation"
 
 STATUS=0
 docker start -ai "${NAME}" || STATUS=$?
