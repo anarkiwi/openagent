@@ -12,6 +12,7 @@ mkdir -p "${OUT}"
 OPENAGENT_USERS="$(id -un)"
 CONTAINER_GROUP="$(id -gn)"
 export OPENAGENT_USERS CONTAINER_GROUP
+export IMAGE="${IMAGE:-openagent:e2e}"
 export SCRATCH="${E2E_SCRATCH:-${OUT}/scratch}"
 export OLLAMA_NAME=openagent-ollama-e2e
 export NETWORK=openagent-e2e
@@ -320,14 +321,14 @@ fi
 # the session's venv persists in its /tmp mount with the numeric stack
 VENV="${SESSION_TMP}/venv"
 if ! timeout 300 docker run --rm -v "${VENV}:/tmp/venv:ro" --entrypoint /tmp/venv/bin/python \
-        "${IMAGE:-openagent:local}" -c 'import numpy, scipy, sklearn'; then
+        "${IMAGE}" -c 'import numpy, scipy, sklearn'; then
     log "FAIL: the session's venv numeric stack will not import"
     server_capture
     collect_diags
     exit 1
 fi
 # run.sh owns the terminal title, so opencode must not write one
-if [[ "$(docker run --rm --entrypoint printenv "${IMAGE:-openagent:local}" \
+if [[ "$(docker run --rm --entrypoint printenv "${IMAGE}" \
         OPENCODE_DISABLE_TERMINAL_TITLE)" != 1 ]]; then
     log "FAIL: the image lets opencode set the terminal title"
     exit 1
