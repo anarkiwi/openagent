@@ -3,4 +3,5 @@
 # the supplementary docker group.
 ignored:
   - DL3008
+  - DL3009
   - DL3066

@@ -2,6 +2,7 @@
   "name": "openagent",
   "private": true,
   "dependencies": {
+    "@opencode-ai/plugin": "1.19.6",
     "opencode-ai": "1.19.6"
   }
 }

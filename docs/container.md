@@ -148,15 +148,27 @@ state. Its `/tmp`
 is `/scratch/tmp/<name>`, emptied at start apart from `/tmp/venv`. Session
 state is discarded on exit.
 
-`/tmp/venv` is a venv the entrypoint activates before starting opencode, so
-the agent's shell commands find `numpy`, `scipy`, `scikit-learn`, `setuptools`
-and `wheel` already importable. It is created on a session name's first run,
-recreated whenever its interpreter cannot import pip from it (as after a base
-image moves to a new python version), and topped up only when one
-of those imports fails, so a warm start costs two interpreter launches. Packages
-the agent installs into it persist across sessions. The image carries the
-compilers and headers (`build-essential`, `python3-dev`, `pkg-config`,
-`gfortran`) a source build needs.
+`/tmp/venv` holds writable packages for the session name. Its site-packages
+take precedence over the read-only scientific and linting packages in
+`/opt/agent-venv`. The image checks imports at build time and the entrypoint
+repairs stale Python links without deleting other project packages.
+
+## Image reuse
+
+The launcher tags each user's image as `openagent:local-<uid>` unless `IMAGE`
+is set. It keys reuse on the Dockerfile, context inputs, platform and build
+arguments. Sessions use the immutable image ID. The host refreshes upstream
+images when the cached build reaches `AGENT_REFRESH_HOURS` (default 24).
+Set it to 0 to build on every launch, or use `AGENT_REBUILD=1` once.
+`AGENT_TIMING=1` prints phase durations in the launcher and entrypoint.
+
+The default build produces both the Ubuntu 26.04 toolchain and OpenCode
+locally. `AGENT_BASE` and `OPENCODE_DIST` accept registry references pinned
+by index digest. The former supplies the shared agent toolchain. The latter
+supplies the standalone client and its locked plugin dependencies. Update
+that override with the package lock or unset it to build locally.
+The OpenCode distribution workflow publishes the index on main and records
+the digest in its summary. Pulling a private index needs GHCR access.
 
 ## Remote builder
 
