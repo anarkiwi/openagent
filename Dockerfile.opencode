@@ -5,6 +5,10 @@ FROM node:24-slim AS npm-client
 WORKDIR /config
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund \
+    && node --input-type=module -e 'import {tool} from "@opencode-ai/plugin"; \
+        import {createOpencodeClient} from "@opencode-ai/sdk"; \
+        import {Effect} from "effect"; \
+        tool.schema.string().parse(Effect.runSync(Effect.succeed("ok"))); createOpencodeClient()' \
     && cp node_modules/opencode-ai/bin/opencode.exe /opencode \
     && /opencode --version \
     && rm -rf node_modules/opencode-* node_modules/.bin/opencode
