@@ -89,7 +89,7 @@ RUN python3 -m venv /opt/agent-venv \
     done \
     && chmod 0755 /opt/agent-tools/*
 
-FROM ghcr.io/anarkiwi/agent-guards:0.25.0 AS guards
+FROM ghcr.io/anarkiwi/agent-guards:0.26.0 AS guards
 # hadolint ignore=DL3006
 FROM ${OPENCODE_DIST} AS client
 
