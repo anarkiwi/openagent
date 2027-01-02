@@ -17,7 +17,7 @@ FROM scratch AS opencode
 COPY --from=npm-client /opencode /opencode
 COPY --from=npm-client /config/node_modules/ /config/node_modules/
 
-FROM rust:1.100-slim-bookworm AS rust-tools
+FROM rust:1.101-slim-bookworm AS rust-tools
 RUN rustup component add rustfmt clippy
 
 FROM ubuntu:26.04 AS agent-base
